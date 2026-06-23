@@ -1,5 +1,5 @@
-// public/ai-tracker.js - فقط جمع‌آوری داده
-console.log('📦 AI Tracker - Data Collector v4');
+// public/ai-tracker.js - AI Tracker v5 (Feature Extraction)
+console.log('📦 AI Tracker v5 - Feature Collector');
 
 class AITracker {
     constructor(config) {
@@ -7,7 +7,7 @@ class AITracker {
         this.apiUrl = config.apiUrl || 'http://localhost:3000/api/v1';
         this.sessionId = 'session_' + Date.now();
 
-        // ⭐ ذخیره همه داده‌های خام
+        // داده‌های خام
         this.data = {
             session_id: this.sessionId,
             start_time: Date.now(),
@@ -34,11 +34,9 @@ class AITracker {
         this.trackScroll();
         this.trackHover();
         this.setupSendOnExit();
-
-        console.log('🚀 Collector started:', this.sessionId);
+        console.log('🚀 Feature Collector started:', this.sessionId);
     }
 
-    // ===== ردیابی کلیک =====
     trackClicks() {
         document.addEventListener('click', (e) => {
             this.data.clicks.push({
@@ -54,24 +52,17 @@ class AITracker {
         });
     }
 
-    // ===== ردیابی موس =====
     trackMouse() {
         let lastTime = Date.now();
-
         document.addEventListener('mousemove', (e) => {
             const now = Date.now();
-            if (now - lastTime > 500) { // هر نیم ثانیه
-                this.data.mouse_path.push({
-                    x: e.clientX,
-                    y: e.clientY,
-                    time: now
-                });
+            if (now - lastTime > 500) {
+                this.data.mouse_path.push({ x: e.clientX, y: e.clientY, time: now });
                 lastTime = now;
             }
         });
     }
 
-    // ===== ردیابی اسکرول =====
     trackScroll() {
         window.addEventListener('scroll', () => {
             const depth = window.scrollY / Math.max(document.body.scrollHeight - window.innerHeight, 1);
@@ -82,7 +73,6 @@ class AITracker {
         });
     }
 
-    // ===== ردیابی توقف موس (hover) =====
     trackHover() {
         let hoverTimer = null;
         let currentElement = null;
@@ -102,7 +92,7 @@ class AITracker {
         document.addEventListener('mouseout', () => {
             if (hoverTimer && currentElement) {
                 const duration = Date.now() - hoverTimer;
-                if (duration > 1000) { // بیش از ۱ ثانیه توقف
+                if (duration > 500) {
                     this.data.hover_events.push({
                         ...currentElement,
                         duration_ms: duration,
@@ -115,33 +105,20 @@ class AITracker {
         });
     }
 
-    // ===== ارسال موقع خروج =====
     setupSendOnExit() {
         const sendData = () => {
             this.data.end_time = Date.now();
             this.data.duration_seconds = Math.floor((this.data.end_time - this.data.start_time) / 1000);
-
             const payload = this.preparePayload();
 
             if (navigator.sendBeacon) {
                 const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
                 navigator.sendBeacon(`${this.apiUrl}/behavior/collect`, blob);
-            } else {
-                fetch(`${this.apiUrl}/behavior/collect`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
-                    keepalive: true
-                });
+                console.log('📤 Sent features:', payload.features);
             }
-
-            console.log('📤 Raw data sent to server:', this.data.clicks.length, 'clicks');
         };
 
-        // موقع بستن/رفرش صفحه
         window.addEventListener('beforeunload', sendData);
-
-        // موقع کلیک روی لینک
         document.addEventListener('click', (e) => {
             const link = e.target.closest('a');
             if (link && link.href && !link.href.startsWith('javascript') && !link.href.startsWith('#')) {
@@ -151,6 +128,9 @@ class AITracker {
     }
 
     preparePayload() {
+        // ⭐ استخراج ویژگی‌ها از داده‌های خام
+        const features = this.extractFeatures();
+
         return {
             api_key: this.apiKey,
             session_id: this.data.session_id,
@@ -164,17 +144,89 @@ class AITracker {
             total_mouse_moves: this.data.mouse_path.length,
             max_scroll_depth: Math.max(...this.data.scroll_depths.map(s => s.depth), 0),
             total_hovers: this.data.hover_events.length,
-            clicks: this.data.clicks,
+            clicks: this.data.clicks.slice(-50),
             mouse_path_sample: this.data.mouse_path.slice(-50),
             scroll_samples: this.data.scroll_depths.slice(-20),
-            hover_samples: this.data.hover_events.slice(-20)
+            hover_samples: this.data.hover_events.slice(-20),
+            features: features  // ⭐ Feature Vector
+        };
+    }
+
+    extractFeatures() {
+        const clicks = this.data.clicks;
+        const mousePath = this.data.mouse_path;
+        const scrollDepths = this.data.scroll_depths;
+        const hoverEvents = this.data.hover_events;
+
+        // ۱. ویژگی‌های کلیک
+        const uniqueTargets = new Set(clicks.map(c => c.text)).size;
+
+        const priceKeywords = ['price', 'قیمت', 'تومان', 'تخفیف', 'discount', '﷼', '$'];
+        const priceRelated = clicks.filter(c =>
+            priceKeywords.some(kw => (c.text + c.className).toLowerCase().includes(kw))
+        ).length;
+
+        const reviewKeywords = ['review', 'نظر', 'rating', 'امتیاز', 'ستاره'];
+        const reviewRelated = clicks.filter(c =>
+            reviewKeywords.some(kw => (c.text + c.className).toLowerCase().includes(kw))
+        ).length;
+
+        // ۲. ویژگی‌های موس
+        const speeds = [];
+        for (let i = 1; i < mousePath.length; i++) {
+            const dx = mousePath[i].x - mousePath[i - 1].x;
+            const dy = mousePath[i].y - mousePath[i - 1].y;
+            const dt = Math.max(mousePath[i].time - mousePath[i - 1].time, 1);
+            speeds.push(Math.sqrt(dx * dx + dy * dy) / dt);
+        }
+
+        const avgMouseSpeed = speeds.length > 0 ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 0;
+        const maxMouseSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
+        const hesitationRatio = speeds.length > 0 ? speeds.filter(s => s < 0.1).length / speeds.length : 0;
+
+        // ۳. ویژگی‌های اسکرول
+        const maxScrollDepth = scrollDepths.length > 0 ? Math.max(...scrollDepths.map(s => s.depth)) : 0;
+        const scrollCount = scrollDepths.length;
+
+        // ۴. ویژگی‌های hover
+        const totalHoverCount = hoverEvents.length;
+        const avgHoverDuration = hoverEvents.length > 0
+            ? hoverEvents.reduce((s, h) => s + h.duration_ms, 0) / hoverEvents.length
+            : 0;
+        const maxHoverDuration = hoverEvents.length > 0
+            ? Math.max(...hoverEvents.map(h => h.duration_ms))
+            : 0;
+
+        // ۵. ویژگی‌های زمانی
+        const duration = this.data.duration_seconds || 0;
+        const clicksPerMinute = duration > 0 ? (clicks.length / duration) * 60 : 0;
+
+        // ۶. تشخیص دستگاه
+        const isMobile = /Mobile|Android|iPhone/i.test(navigator.userAgent);
+
+        return {
+            total_clicks: clicks.length,
+            unique_click_targets: uniqueTargets,
+            price_related_clicks: priceRelated,
+            review_related_clicks: reviewRelated,
+            avg_mouse_speed: Math.round(avgMouseSpeed * 100) / 100,
+            max_mouse_speed: Math.round(maxMouseSpeed * 100) / 100,
+            mouse_hesitation_ratio: Math.round(hesitationRatio * 100) / 100,
+            max_scroll_depth: maxScrollDepth,
+            scroll_count: scrollCount,
+            total_hover_count: totalHoverCount,
+            avg_hover_duration: Math.round(avgHoverDuration),
+            max_hover_duration: maxHoverDuration,
+            duration_seconds: duration,
+            clicks_per_minute: Math.round(clicksPerMinute * 10) / 10,
+            is_mobile: isMobile,
+            device_type: isMobile ? 'mobile' : 'desktop'
         };
     }
 }
 
-// ⭐ استارت
 window.AITracker = AITracker;
 new AITracker({
-    apiKey: 'ai_sales_cd3fe1fbea1e326e529bae7d1ddaa629',
+    apiKey: 'ai_sales_3e321ba882b5752e9571177831a8fb7d',
     apiUrl: 'http://localhost:3000/api/v1'
 });

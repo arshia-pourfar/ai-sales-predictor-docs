@@ -16,9 +16,7 @@ export async function POST(request: Request) {
         // ===== ۱. ذخیره Session =====
         await prisma.session.upsert({
             where: { id: body.session_id },
-            update: {
-                endTime: new Date(),
-            },
+            update: { endTime: new Date() },
             create: {
                 id: body.session_id,
                 startTime: body.start_time ? new Date(body.start_time) : new Date(),
@@ -50,15 +48,63 @@ export async function POST(request: Request) {
                 data: {
                     sessionId: body.session_id,
                     eventType: 'hover',
-                    x: 0,
-                    y: 0,
+                    x: 0, y: 0,
                     target: `${hover.tag || ''}: ${(hover.text || '').substring(0, 100)} (${hover.duration_ms || 0}ms)`,
                     timestamp: hover.time ? new Date(hover.time) : new Date(),
                 },
             });
         }
 
-        // ===== ۴. ذخیره Prediction اولیه =====
+        // ⭐ ===== ۴. ذخیره Feature Vector =====
+        if (body.features) {
+            try {
+                await prisma.featureVector.upsert({
+                    where: { sessionId: body.session_id },
+                    update: {
+                        totalClicks: body.features.total_clicks || body.total_clicks || 0,
+                        uniqueClickTargets: body.features.unique_click_targets || 0,
+                        priceRelatedClicks: body.features.price_related_clicks || 0,
+                        reviewRelatedClicks: body.features.review_related_clicks || 0,
+                        avgMouseSpeed: body.features.avg_mouse_speed || 0,
+                        maxMouseSpeed: body.features.max_mouse_speed || 0,
+                        mouseHesitationRatio: body.features.mouse_hesitation_ratio || 0,
+                        maxScrollDepth: body.features.max_scroll_depth || body.max_scroll_depth || 0,
+                        scrollCount: body.features.scroll_count || 0,
+                        totalHoverCount: body.features.total_hover_count || body.total_hovers || 0,
+                        avgHoverDuration: body.features.avg_hover_duration || 0,
+                        maxHoverDuration: body.features.max_hover_duration || 0,
+                        durationSeconds: body.features.duration_seconds || body.duration_seconds || 0,
+                        clicksPerMinute: body.features.clicks_per_minute || 0,
+                        isMobile: body.features.is_mobile || false,
+                        deviceType: body.features.device_type || 'desktop',
+                    },
+                    create: {
+                        sessionId: body.session_id,
+                        totalClicks: body.features.total_clicks || body.total_clicks || 0,
+                        uniqueClickTargets: body.features.unique_click_targets || 0,
+                        priceRelatedClicks: body.features.price_related_clicks || 0,
+                        reviewRelatedClicks: body.features.review_related_clicks || 0,
+                        avgMouseSpeed: body.features.avg_mouse_speed || 0,
+                        maxMouseSpeed: body.features.max_mouse_speed || 0,
+                        mouseHesitationRatio: body.features.mouse_hesitation_ratio || 0,
+                        maxScrollDepth: body.features.max_scroll_depth || body.max_scroll_depth || 0,
+                        scrollCount: body.features.scroll_count || 0,
+                        totalHoverCount: body.features.total_hover_count || body.total_hovers || 0,
+                        avgHoverDuration: body.features.avg_hover_duration || 0,
+                        maxHoverDuration: body.features.max_hover_duration || 0,
+                        durationSeconds: body.features.duration_seconds || body.duration_seconds || 0,
+                        clicksPerMinute: body.features.clicks_per_minute || 0,
+                        isMobile: body.features.is_mobile || false,
+                        deviceType: body.features.device_type || 'desktop',
+                    },
+                });
+                console.log('💾 FeatureVector saved');
+            } catch (e: any) {
+                console.log('⚠️ FeatureVector save failed:', e.message);
+            }
+        }
+
+        // ===== ۵. ذخیره Prediction اولیه =====
         await prisma.prediction.create({
             data: {
                 sessionId: body.session_id,
@@ -68,86 +114,62 @@ export async function POST(request: Request) {
             },
         });
 
-        // ===== ۵. ارسال به FastAPI برای تحلیل عمیق =====
+        // ===== ۶. ارسال به FastAPI =====
         let deepAnalysis = null;
         try {
             console.log('📤 Sending to AI Engine...');
-
             const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 5000); // ۵ ثانیه timeout
-
-            const apiKey = body.api_key || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || '';
+            const timeout = setTimeout(() => controller.abort(), 5000);
+            const apiKey = body.api_key || '';
 
             const aiResponse = await fetch(`${AI_ENGINE_URL}/api/v1/behavior/collect`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...(apiKey ? { Authorization: `Bearer ${apiKey}`, 'X-API-Key': apiKey } : {}),
+                    ...(apiKey ? { 'X-API-Key': apiKey } : {}),
                 },
                 body: JSON.stringify(body),
                 signal: controller.signal,
             });
-
             clearTimeout(timeout);
 
             if (aiResponse.ok) {
                 deepAnalysis = await aiResponse.json();
-                console.log('🧠 AI Engine response:', {
-                    probability: deepAnalysis?.analysis?.intent?.purchase_probability,
-                    stage: deepAnalysis?.analysis?.intent?.decision_stage,
-                    recommendations: deepAnalysis?.analysis?.recommendations?.length,
-                });
+                const a = deepAnalysis?.analysis?.intent;
+                console.log('🧠 AI Engine:', { probability: a?.purchase_probability, stage: a?.decision_stage });
 
-                // ذخیره تحلیل عمیق
                 if (deepAnalysis?.analysis) {
                     await prisma.prediction.create({
                         data: {
                             sessionId: body.session_id,
-                            intent: deepAnalysis.analysis.intent?.decision_stage || 'unknown',
-                            confidence: deepAnalysis.analysis.intent?.purchase_probability || 0,
-                            category: deepAnalysis.analysis.intent?.estimated_budget || null,
+                            intent: a?.decision_stage || 'unknown',
+                            confidence: a?.purchase_probability || 0,
+                            category: a?.estimated_budget || null,
+                            modelUsed: deepAnalysis.analysis.model_used || 'rule-based',
+                            purchaseProbability: a?.purchase_probability,
+                            decisionStage: a?.decision_stage,
+                            estimatedBudget: a?.estimated_budget,
+                            mousePattern: deepAnalysis.analysis.behavior?.mouse_pattern,
+                            deviceType: deepAnalysis.analysis.behavior?.device_type,
                         },
                     });
                 }
-            } else {
-                console.log('⚠️ AI Engine returned:', aiResponse.status);
             }
         } catch (e: any) {
-            if (e.name === 'AbortError') {
-                console.log('⚠️ AI Engine timeout (5s)');
-            } else {
-                console.log('⚠️ AI Engine offline:', e.message);
-            }
+            console.log(e.name === 'AbortError' ? '⚠️ AI Engine timeout' : '⚠️ AI Engine offline');
         }
 
-        // ===== ۶. پاسخ نهایی =====
         return NextResponse.json({
             status: 'success',
             data: {
                 session_id: body.session_id,
-                saved: {
-                    clicks: clicks.length,
-                    hovers: hovers.length,
-                    predictions: 1,
-                },
-                basic: {
-                    total_clicks: body.total_clicks || clicks.length,
-                    total_hovers: body.total_hovers || hovers.length,
-                    max_scroll: body.max_scroll_depth || 0,
-                    duration: body.duration_seconds || 0,
-                },
+                saved: { clicks: clicks.length, hovers: hovers.length },
                 ai_analysis: deepAnalysis?.analysis || null,
                 ai_available: !!deepAnalysis,
             },
         });
     } catch (error: any) {
         console.error('❌ Error:', error.message);
-        return NextResponse.json(
-            {
-                status: 'error',
-                message: error.message,
-            },
-            { status: 500 }
-        );
+        return NextResponse.json({ status: 'error', message: error.message }, { status: 500 });
     }
 }

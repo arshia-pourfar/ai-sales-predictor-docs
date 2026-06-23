@@ -5,6 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  schemas  = ["public"]
 }
 
 model User {
@@ -18,11 +19,13 @@ model User {
   isVerified    Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
-  
+
   apiKeys       ApiKey[]
   sessions      Session[]
   usageLogs     UsageLog[]
   passwordResets PasswordResetToken[]
+
+  @@schema("public")
 }
 
 model PasswordResetToken {
@@ -33,6 +36,8 @@ model PasswordResetToken {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+
+  @@schema("public")
 }
 
 model ApiKey {
@@ -47,8 +52,10 @@ model ApiKey {
   lastUsedAt    DateTime?
   expiresAt     DateTime?
   createdAt     DateTime  @default(now())
-  
+
   usageLogs     UsageLog[]
+
+  @@schema("public")
 }
 
 model Session {
@@ -60,10 +67,15 @@ model Session {
   endTime       DateTime?
   ipAddress     String?
   userAgent     String?
-  
+
+  purchased     Boolean   @default(false)
+
   mouseEvents   MouseEvent[]
   searches      Search[]
   predictions   Prediction[]
+  featureVector FeatureVector?
+
+  @@schema("public")
 }
 
 model MouseEvent {
@@ -75,6 +87,8 @@ model MouseEvent {
   y             Float
   target        String?
   timestamp     DateTime  @default(now())
+
+  @@schema("public")
 }
 
 model Search {
@@ -84,6 +98,8 @@ model Search {
   query         String
   category      String?
   timestamp     DateTime  @default(now())
+
+  @@schema("public")
 }
 
 model Prediction {
@@ -93,7 +109,42 @@ model Prediction {
   intent        String
   confidence    Float
   category      String?
+  modelUsed     String    @default("rule-based")
+  purchaseProbability Float?
+  decisionStage String?
+  estimatedBudget String?
+  mousePattern  String?
+  deviceType    String?
   createdAt     DateTime  @default(now())
+
+  @@schema("public")
+}
+
+model FeatureVector {
+  id            String    @id @default(cuid())
+  sessionId     String    @unique
+  session       Session   @relation(fields: [sessionId], references: [id])
+
+  totalClicks        Int       @default(0)
+  uniqueClickTargets Int       @default(0)
+  priceRelatedClicks Int       @default(0)
+  reviewRelatedClicks Int      @default(0)
+  avgMouseSpeed      Float     @default(0)
+  maxMouseSpeed      Float     @default(0)
+  mouseHesitationRatio Float   @default(0)
+  maxScrollDepth     Float     @default(0)
+  scrollCount        Int       @default(0)
+  totalHoverCount    Int       @default(0)
+  avgHoverDuration   Float     @default(0)
+  maxHoverDuration   Float     @default(0)
+  durationSeconds    Int       @default(0)
+  clicksPerMinute    Float     @default(0)
+  isMobile           Boolean   @default(false)
+  deviceType         String    @default("desktop")
+
+  createdAt          DateTime  @default(now())
+
+  @@schema("public")
 }
 
 model UsageLog {
@@ -107,6 +158,8 @@ model UsageLog {
   statusCode    Int
   responseTime  Int?
   timestamp     DateTime  @default(now())
+
+  @@schema("public")
 }
 
 enum Role {
@@ -114,4 +167,6 @@ enum Role {
   PRO
   ENTERPRISE
   ADMIN
+
+  @@schema("public")
 }
