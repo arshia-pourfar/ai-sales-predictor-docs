@@ -1,7 +1,10 @@
-import jwt from 'jsonwebtoken';
+import { jwtVerify } from 'jose';
 
-const JWT_SECRET = process.env.JWT_SECRET!;
+const secret = new TextEncoder().encode(
+    process.env.JWT_SECRET!
+);
 
-export function verifyToken(token: string) {
-    return jwt.verify(token, JWT_SECRET);
+export async function verifyToken(token: string) {
+    const { payload } = await jwtVerify(token, secret);
+    return payload;
 }

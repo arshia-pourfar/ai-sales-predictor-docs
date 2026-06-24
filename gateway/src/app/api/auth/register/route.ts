@@ -6,7 +6,6 @@ export async function POST(request: Request) {
     try {
         const { email, username, password, fullName } = await request.json();
 
-        // اعتبارسنجی ساده
         if (!email || !username || !password) {
             return NextResponse.json(
                 { status: 'error', message: 'All fields are required' },
@@ -14,11 +13,8 @@ export async function POST(request: Request) {
             );
         }
 
-        // چک تکراری نبودن
         const existing = await prisma.user.findFirst({
-            where: {
-                OR: [{ email }, { username }],
-            },
+            where: { OR: [{ email }, { username }] },
         });
 
         if (existing) {
@@ -28,10 +24,8 @@ export async function POST(request: Request) {
             );
         }
 
-        // هش پسورد
         const hashedPassword = await hashPassword(password);
 
-        // ساخت کاربر + API Key
         const user = await prisma.user.create({
             data: {
                 email,
@@ -47,9 +41,7 @@ export async function POST(request: Request) {
                     },
                 },
             },
-            include: {
-                apiKeys: true,
-            },
+            include: { apiKeys: true },
         });
 
         return NextResponse.json({
@@ -58,15 +50,13 @@ export async function POST(request: Request) {
                 id: user.id,
                 email: user.email,
                 username: user.username,
-                apiKey: user.apiKeys[0].key,
+                apiKey: user.apiKeys[0]?.key,
                 role: user.role,
             },
-            message: 'Registration successful! Save your API key.',
         });
     } catch (error: any) {
-        console.error('Register error:', error);
         return NextResponse.json(
-            { status: 'error', message: error.message || 'Registration failed' },
+            { status: 'error', message: error.message },
             { status: 500 }
         );
     }

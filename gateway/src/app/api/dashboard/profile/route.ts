@@ -20,25 +20,29 @@ export async function GET() {
                 id: true,
                 email: true,
                 username: true,
+                fullName: true,
                 role: true,
-                apiKeys: {
-                    where: { isActive: true },
-                    select: {
-                        id: true,
-                        key: true,
-                        name: true,
-                        isActive: true,
-                        rateLimit: true,
-                        dailyLimit: true,
-                        lastUsedAt: true,
-                    },
-                },
+                isActive: true,
+                createdAt: true,
             },
         });
 
         if (!user) {
             return NextResponse.json({ error: 'User not found' }, { status: 404 });
         }
+
+        const apiKeys = await prisma.apiKey.findMany({
+            where: { userId: user.id, isActive: true },
+            select: {
+                id: true,
+                key: true,
+                name: true,
+                isActive: true,
+                rateLimit: true,
+                dailyLimit: true,
+                lastUsedAt: true,
+            },
+        });
 
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -51,16 +55,12 @@ export async function GET() {
         });
 
         return NextResponse.json({
-            id: user.id,
-            email: user.email,
-            username: user.username,
-            role: user.role,
-            apiKeys: user.apiKeys,
+            ...user,
+            apiKeys,
             todayCalls,
-            rateLimit: user.apiKeys[0]?.rateLimit || 100,
+            rateLimit: apiKeys[0]?.rateLimit || 100,
         });
-    } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : 'Unknown error';
-        return NextResponse.json({ error: message }, { status: 500 });
+    } catch (error: any) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }

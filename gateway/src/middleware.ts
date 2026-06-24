@@ -2,22 +2,26 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { verifyToken } from '@/lib/auth-edge';
 
-function getValidSession(request: NextRequest) {
-    const token = request.cookies.get('auth_token')?.value;
+async function getValidSession(
+    request: NextRequest
+) {
+    const token =
+        request.cookies.get("auth_token")?.value;
 
     if (!token) return false;
 
     try {
-        verifyToken(token);
+        await verifyToken(token);
         return true;
     } catch {
         return false;
     }
 }
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
     const path = request.nextUrl.pathname;
-    const isLoggedIn = getValidSession(request);
+
+    const isLoggedIn = await getValidSession(request);
 
     const guestOnlyPaths = [
         '/login',
