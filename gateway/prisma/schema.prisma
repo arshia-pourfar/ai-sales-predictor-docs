@@ -5,7 +5,6 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  schemas  = ["public"]
 }
 
 model User {
@@ -24,8 +23,7 @@ model User {
   sessions      Session[]
   usageLogs     UsageLog[]
   passwordResets PasswordResetToken[]
-
-  @@schema("public")
+  storeConfig   StoreConfig?
 }
 
 model PasswordResetToken {
@@ -36,8 +34,58 @@ model PasswordResetToken {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+}
 
-  @@schema("public")
+model StoreConfig {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id])
+
+  // Database Connection
+  databaseUrl           String   @default("")
+  databaseType          String   @default("postgresql") // postgresql, mysql
+  databaseHost          String   @default("")
+  databasePort          Int      @default(5432)
+  databaseName          String   @default("")
+  databaseUser          String   @default("")
+  databasePassword      String   @default("")
+
+  // Table Mapping
+  productsTable         String   @default("products")
+  productsColumns       String   @default("id,name,price,category,image,description,stock")
+  productIdColumn       String   @default("id")
+  productNameColumn     String   @default("name")
+  productPriceColumn    String   @default("price")
+  productCategoryColumn String   @default("category")
+
+  ordersTable           String   @default("orders")
+  ordersColumns         String   @default("id,customer_id,total,status,created_at")
+  orderIdColumn         String   @default("id")
+  orderCustomerColumn   String   @default("customer_id")
+  orderTotalColumn      String   @default("total")
+  orderDateColumn       String   @default("created_at")
+
+  customersTable        String   @default("customers")
+  customerIdColumn      String   @default("id")
+  customerEmailColumn   String   @default("email")
+  customerNameColumn    String   @default("name")
+
+  searchTable           String   @default("search_logs")
+  searchQueryColumn     String   @default("query")
+  searchCustomerColumn  String   @default("customer_id")
+  searchDateColumn      String   @default("created_at")
+
+  // Sync Settings
+  autoSync              Boolean  @default(false)
+  syncInterval          String   @default("daily") // hourly, daily, weekly
+  lastSyncAt            DateTime?
+  lastSyncStatus        String   @default("never") // success, failed, never
+
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([userId])
 }
 
 model ApiKey {
@@ -54,70 +102,65 @@ model ApiKey {
   createdAt     DateTime  @default(now())
 
   usageLogs     UsageLog[]
-
-  @@schema("public")
 }
 
 model Session {
   id            String    @id @default(cuid())
   userId        String?
   user          User?     @relation(fields: [userId], references: [id])
+  customerId    String?
   shopId        String?
   startTime     DateTime  @default(now())
   endTime       DateTime?
-  ipAddress     String?
-  userAgent     String?
+  ipAddress     String?   @default("")
+  userAgent     String?   @default("")
 
-  purchased     Boolean   @default(false)
+  purchased       Boolean   @default(false)
+  purchaseAmount  Float?
+  orderId         String?
+  orderItems      String?   @default("[]")
+  orderDate       DateTime?
 
   mouseEvents   MouseEvent[]
   searches      Search[]
   predictions   Prediction[]
   featureVector FeatureVector?
-
-  @@schema("public")
 }
 
 model MouseEvent {
   id            String    @id @default(cuid())
   sessionId     String
   session       Session   @relation(fields: [sessionId], references: [id])
-  eventType     String
-  x             Float
-  y             Float
-  target        String?
+  eventType     String    @default("click")
+  x             Float     @default(0)
+  y             Float     @default(0)
+  target        String?   @default("")
   timestamp     DateTime  @default(now())
-
-  @@schema("public")
 }
 
 model Search {
   id            String    @id @default(cuid())
   sessionId     String
   session       Session   @relation(fields: [sessionId], references: [id])
-  query         String
+  query         String    @default("")
   category      String?
   timestamp     DateTime  @default(now())
-
-  @@schema("public")
 }
 
 model Prediction {
   id            String    @id @default(cuid())
   sessionId     String
   session       Session   @relation(fields: [sessionId], references: [id])
-  intent        String
-  confidence    Float
-  category      String?
+  intent        String    @default("browsing")
+  confidence    Float     @default(0)
+  category      String?   @default("")
   modelUsed     String    @default("rule-based")
   purchaseProbability Float?
-  decisionStage String?
-  estimatedBudget String?
-  mousePattern  String?
-  deviceType    String?
+  decisionStage String?   @default("browsing")
+  estimatedBudget String? @default("budget")
+  mousePattern  String?   @default("normal")
+  deviceType    String?   @default("desktop")
   createdAt     DateTime  @default(now())
-
-  @@schema("public")
 }
 
 model FeatureVector {
@@ -143,8 +186,6 @@ model FeatureVector {
   deviceType         String    @default("desktop")
 
   createdAt          DateTime  @default(now())
-
-  @@schema("public")
 }
 
 model UsageLog {
@@ -153,13 +194,63 @@ model UsageLog {
   user          User      @relation(fields: [userId], references: [id])
   apiKeyId      String
   apiKey        ApiKey    @relation(fields: [apiKeyId], references: [id])
-  endpoint      String
-  method        String
-  statusCode    Int
+  endpoint      String    @default("")
+  method        String    @default("GET")
+  statusCode    Int       @default(200)
   responseTime  Int?
   timestamp     DateTime  @default(now())
+}
 
-  @@schema("public")
+model ModelVersion {
+  id            String    @id @default(cuid())
+  version       Int       @unique
+  accuracy      Float     @default(0)
+  precision     Float?
+  recall        Float?
+  f1Score       Float?
+  trainSamples  Int       @default(0)
+  testSamples   Int       @default(0)
+  sampleCount   Int       @default(0)
+  featureImportances Json?
+  confusionMatrix    Json?
+  notes         String?
+  isActive      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+}
+
+model StoreProduct {
+  id          String   @id @default(cuid())
+  storeId     String   @default("")
+  externalId  String   @default("")
+  name        String   @default("")
+  description String?
+  price       Float    @default(0)
+  category    String   @default("uncategorized")
+  image       String?
+  stock       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([storeId, externalId])
+  @@index([storeId])
+  @@index([category])
+  @@index([name])
+}
+
+model ProductSyncLog {
+  id        String    @id @default(cuid())
+  storeId   String    @default("")
+  status    String    @default("running")
+  created   Int       @default(0)
+  updated   Int       @default(0)
+  deleted   Int       @default(0)
+  total     Int       @default(0)
+  errors    Json?
+  startedAt DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([storeId])
+  @@index([storeId, startedAt(sort: Desc)])
 }
 
 enum Role {
@@ -167,6 +258,4 @@ enum Role {
   PRO
   ENTERPRISE
   ADMIN
-
-  @@schema("public")
 }

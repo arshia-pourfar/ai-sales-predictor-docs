@@ -144,6 +144,9 @@ export default function SessionsPage() {
                                         Session ID
                                     </th>
                                     <th className="text-left p-4 text-text-secondary text-sm font-medium">
+                                        Customer
+                                    </th>
+                                    <th className="text-left p-4 text-text-secondary text-sm font-medium">
                                         <span className="flex items-center gap-1">
                                             <Clock className="w-3 h-3" /> Time
                                         </span>
@@ -177,6 +180,16 @@ export default function SessionsPage() {
                                             <code className="text-green-400 text-xs font-mono">
                                                 {session.id?.substring(0, 16)}...
                                             </code>
+                                            {session.labelSource === 'auto' && (
+                                                <span className="ml-1 inline-flex items-center text-[10px] px-1.5 py-0.5 rounded bg-blue-900/40 text-blue-300 font-medium">
+                                                    auto
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="p-4 text-white text-sm">
+                                            {session.customerId
+                                                ? session.customerId
+                                                : <span className="text-text-secondary">—</span>}
                                         </td>
                                         <td className="p-4 text-white text-sm">
                                             {new Date(session.startTime).toLocaleString()}

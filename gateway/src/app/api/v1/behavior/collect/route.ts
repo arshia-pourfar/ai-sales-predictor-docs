@@ -23,6 +23,7 @@ export async function POST(request: Request) {
                 endTime: body.end_time ? new Date(body.end_time) : new Date(),
                 ipAddress: request.headers.get('x-forwarded-for') || 'unknown',
                 userAgent: request.headers.get('user-agent') || 'unknown',
+                customerId: body.customer_id || body.customerId || body.user_id || null,
             },
         });
 

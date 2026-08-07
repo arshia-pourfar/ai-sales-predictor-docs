@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { autoDetectPurchases } from '@/lib/purchase-detection';
 
 export async function GET(request: Request) {
     try {
@@ -13,7 +14,13 @@ export async function GET(request: Request) {
         else if (filter === 'browsing') where.purchased = false;
         else if (filter === 'unlabeled') where.purchased = null;
 
-        if (search) where.id = { contains: search };
+        if (search) {
+            where.OR = [
+                { id: { contains: search } },
+                { customerId: { contains: search } },
+                { orderId: { contains: search } },
+            ];
+        }
 
         const [sessions, total] = await Promise.all([
             prisma.session.findMany({
@@ -26,11 +33,19 @@ export async function GET(request: Request) {
             prisma.session.count({ where }),
         ]);
 
+        const labeled = await autoDetectPurchases();
+
+        const enriched = sessions.map((s) => ({
+            ...s,
+            labelSource: s.orderId ? 'auto' : 'manual',
+        }));
+
         return NextResponse.json({
-            sessions,
+            sessions: enriched,
             total,
             page,
             totalPages: Math.ceil(total / 20),
+            autoLabel: labeled,
         });
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });
