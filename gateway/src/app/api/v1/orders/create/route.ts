@@ -17,12 +17,25 @@ interface OrderWebhookPayload {
     total: number;
     items: OrderItem[];
     orderDate: string;
+    storeId?: string;
+}
+
+// When a webhook does not name its store, pick stores that already have any of
+// the ordered products — best-effort attribution for the Store dashboard.
+async function _candidateStores(prisma: any, items: OrderItem[]): Promise<string[]> {
+    const ids = items.map((i) => String(i.id));
+    const matching = await prisma.storeProduct.findMany({
+        where: { externalId: { in: ids } },
+        select: { storeId: true },
+    });
+    const stores = [...new Set(matching.map((m: any) => m.storeId as string))];
+    return stores.length ? (stores as string[]) : [];
 }
 
 export async function POST(request: Request) {
     try {
         const body: OrderWebhookPayload = await request.json();
-        const { userId, customerId, sessionId, orderId, total, items, orderDate } = body;
+        const { userId, customerId, sessionId, orderId, total, items, orderDate, storeId } = body;
 
         if (!orderId) {
             return NextResponse.json(
@@ -98,6 +111,76 @@ export async function POST(request: Request) {
             });
             sessionIdOut = created.id;
             console.log('✅ Purchase session created:', created.id);
+        }
+
+        // Update per-product sold/revenue counters instantly so the Store
+        // dashboard reflects a new order without waiting for a connector sync.
+        if (Array.isArray(items) && items.length) {
+            const targetStores = storeId
+                ? [String(storeId)]
+                : await _candidateStores(prisma, items);
+
+            for (const sid of targetStores) {
+                let orderEvent;
+                try {
+                    orderEvent = await prisma.orderEvent.findUnique({
+                        where: {
+                            storeId_externalOrderId: { storeId: sid, externalOrderId: String(orderId) },
+                        },
+                    });
+                } catch (err: any) {
+                    orderEvent = null;
+                }
+
+                if (!orderEvent) {
+                    for (const item of items) {
+                        const externalId = String(item.id);
+                        if (!externalId) continue;
+                        const price = Number(item.price) || 0;
+                        const qty = Number(item.quantity) || 1;
+                        const revenue = price * qty;
+
+                        try {
+                            const existing = await prisma.storeProduct.findUnique({
+                                where: { storeId_externalId: { storeId: sid, externalId } },
+                            });
+                            if (existing) {
+                                await prisma.storeProduct.update({
+                                    where: { id: existing.id },
+                                    data: {
+                                        soldCount: existing.soldCount + qty,
+                                        revenue: (existing.revenue || 0) + revenue,
+                                    },
+                                });
+                            } else {
+                                await prisma.storeProduct.create({
+                                    data: {
+                                        storeId: sid,
+                                        externalId,
+                                        name: item.name || `(product ${externalId})`,
+                                        price: price || 0,
+                                        category: item.category || '',
+                                        soldCount: qty,
+                                        revenue,
+                                    },
+                                });
+                            }
+                        } catch (err: any) {
+                            console.error('❌ Store product counter update failed:', err.message);
+                        }
+                    }
+
+                    await prisma.orderEvent.create({
+                        data: {
+                            storeId: sid,
+                            externalOrderId: String(orderId),
+                            customerId: customer || '',
+                            amount: Number(total) || 0,
+                            orderDate: orderTimestamp,
+                        },
+                    }).catch((err: any) => console.error('❌ orderEvent create failed:', err.message));
+                }
+            }
         }
 
         return NextResponse.json({

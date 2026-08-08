@@ -228,6 +228,8 @@ model StoreProduct {
   category    String   @default("uncategorized")
   image       String?
   stock       Boolean  @default(true)
+  soldCount   Int      @default(0)
+  revenue     Float    @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -258,4 +260,74 @@ enum Role {
   PRO
   ENTERPRISE
   ADMIN
+}
+
+model StoreConnection {
+  id              String    @id @default(cuid())
+  userId          String    @default("")
+  storeId         String    @unique
+  databaseType    String    @default("postgres") // postgres | mysql | mongo
+  host            String    @default("")
+  port            Int       @default(5432)
+  databaseName    String    @default("")
+  username        String    @default("")
+  encryptedPassword String  @default("")
+  isActive        Boolean   @default(true)
+  lastSyncAt      DateTime?
+  lastSyncStatus  String    @default("never") // success, failed, never
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model OrderEvent {
+  id              String    @id @default(cuid())
+  storeId         String    @default("")
+  externalOrderId String    @default("")
+  customerId      String?   @default("")
+  amount          Float     @default(0)
+  orderDate       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([storeId, externalOrderId])
+  @@index([storeId])
+  @@index([customerId])
+  @@index([orderDate(sort: Desc)])
+}
+
+model StoreOrderItem {
+  id              String    @id @default(cuid())
+  storeId         String    @default("")
+  externalOrderId String    @default("")
+  customerId      String    @default("")
+  productId       String    @default("")
+  productName     String    @default("")
+  quantity        Int       @default(0)
+  unitPrice       Float     @default(0)
+  orderDate       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([storeId])
+  @@index([productId])
+  @@index([customerId])
+}
+
+model CustomerProfile {
+  id                  String    @id @default(cuid())
+  storeId             String    @default("")
+  externalCustomerId  String    @default("")
+  email               String?   @default("")
+  name                String?   @default("")
+  city                String?   @default("")
+  purchaseCount       Int       @default(0)
+  totalSpent          Float     @default(0)
+  lastPurchaseAt      DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([storeId, externalCustomerId])
+  @@index([storeId])
 }

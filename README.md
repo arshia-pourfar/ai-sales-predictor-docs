@@ -17,11 +17,18 @@ personalized product recommendations.
 ai-sales-platform/
 ├── gateway/      Next.js 16 + Prisma + PostgreSQL (dashboard, auth, SDK API, sync, webhooks) — :3000
 ├── engine/       FastAPI + scikit-learn (feature analysis, ML prediction, recommendations) — :8000
+├── connector/    FastAPI microservice — connects to customer DBs (PostgreSQL/MySQL/MongoDB),
+│                 tests & encrypts credentials, syncs products/orders/customers to the gateway — :7000
+├── connectors/   Legacy TypeScript connector library (PostgreSQL, MySQL, Shopify, WooCommerce)
 ├── sdk/          Standalone browser tracker (ai-tracker.js)
-├── connectors/   Store connectors (PostgreSQL, MySQL, Shopify, WooCommerce)
 ├── docker-compose.yml
 └── README.md
 ```
+
+> **Connector service:** production data pipe for connected stores. See
+> [`connector/README.md`](connector/README.md). Each customer store is a
+> separate connection with its own `store_id`, own AES-encrypted credentials
+> and own products/orders/customers — supporting 10+ independent stores.
 
 ### Data flow
 

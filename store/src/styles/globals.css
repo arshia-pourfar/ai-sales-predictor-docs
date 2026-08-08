@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+/* 🌞 Light Theme */
+@theme {
+  --color-primary-bg: #FFFFFF;
+  --color-secondary-bg: #F8F9FA;
+  --color-primary-text: #212529;
+  --color-secondary-text: #6C757D;
+  --color-accent: #FF5722;
+  --color-accent-alt: #00BFFF;
+  --color-status-positive: #28A745;
+  --color-status-negative: #DC3545;
+  --color-status-neutral: #FFC107;
+}
+
+/* 🌙 Dark Theme */
+@custom-variant dark (&:where(.dark, .dark *));
+
+html.dark {
+  --color-primary-bg: #1A1A2E;
+  --color-secondary-bg: #24263B;
+  --color-primary-text: #E0E0E0;
+  --color-secondary-text: #A0A0A0;
+  --color-accent: #6C63FF;
+  --color-accent-alt: #00BFFF;
+  --color-status-positive: #00C853;
+  --color-status-negative: #FF5252;
+  --color-status-neutral: #FFD600;
+}
+
+/* 🧱 Base Styles */
+body {
+  background: var(--color-primary-bg);
+  color: var(--color-primary-text);
+  font-family: var(--font-inter), Arial, Helvetica, sans-serif;
+}
+
+/* 📊 Chart Legend Spacing */
+.recharts-wrapper .tremor-Legend-root li {
+  margin-right: 15px;
+}
+
+/* 🔢 Remove Spinner from Number Inputs */
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

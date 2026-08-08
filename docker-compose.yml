@@ -38,7 +38,13 @@ services:
 
       AI_ENGINE_URL: http://engine:8000
 
+      CONNECTOR_URL: http://connector:7000
+
       JWT_SECRET: dev-secret-key
+
+      # Shared secret the connector uses to authenticate webhooks pushed to
+      # gateway endpoints (/api/v1/store/*).
+      CONNECTOR_API_KEY: connector-dev-key
 
     volumes:
 
@@ -48,7 +54,7 @@ services:
 
     command:
 
-      sh -c "npx prisma generate && npx prisma db push && npm run dev -- -p 3000 -H 0.0.0.0"
+      sh -c "npx prisma generate && npm run dev -- -p 3000 -H 0.0.0.0"
 
     depends_on:
 
@@ -79,6 +85,50 @@ services:
     command:
 
       uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  connector:
+
+    build: ./connector
+
+    container_name: ai-sales-connector
+
+    ports:
+
+      - "7000:7000"
+
+    environment:
+
+      # Registers the connector's saved connections + sync metadata.
+      AI_DATABASE_URL: postgresql://admin:admin123@postgres:5432/ai_sales
+
+      GATEWAY_URL: http://gateway:3000
+
+      # Must match the gateway's CONNECTOR_API_KEY above.
+      CONNECTOR_API_KEY: connector-dev-key
+
+      # Base64 32-byte AES key for encrypting store DB passwords.
+      # Generate: python -c "import base64,os;print(base64.b64encode(os.urandom(32)).decode())"
+      ENCRYPTION_KEY: epWphNHP/iYK+WuOt12N8Jn5UwSMYWdATIpRpwUXUaQ=
+
+      SYNC_ENABLED: "true"
+
+      SYNC_INTERVAL_SECONDS: "1800"
+
+    volumes:
+
+      - ./connector:/app
+
+    command:
+
+      uvicorn app.main:app --host 0.0.0.0 --port 7000 --reload
+
+    depends_on:
+
+      postgres:
+        condition: service_healthy
+
+      gateway:
+        condition: service_started
 
 volumes:
 

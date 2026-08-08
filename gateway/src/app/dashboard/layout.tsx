@@ -12,6 +12,8 @@ import {
   FlaskConical,
   LogOut,
   Sparkles,
+  Store,
+  Users,
 } from 'lucide-react';
 
 export default async function DashboardLayout({
@@ -28,6 +30,8 @@ export default async function DashboardLayout({
 
   const navItems = [
     { href: '/dashboard', icon: LayoutDashboard, label: 'Overview' },
+    { href: '/dashboard/store', icon: Store, label: 'Store' },
+    { href: '/dashboard/customers', icon: Users, label: 'Customers' },
     { href: '/dashboard/sessions', icon: ListOrdered, label: 'Sessions' },
     { href: '/dashboard/analytics', icon: BarChart3, label: 'Analytics' },
     { href: '/dashboard/predictions', icon: BrainCircuit, label: 'Predictions' },
