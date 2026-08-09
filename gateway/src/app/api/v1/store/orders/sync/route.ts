@@ -7,6 +7,7 @@ interface SyncOrder {
     customer_id?: string | null;
     products?: any[];
     total_amount: number;
+    status?: string | null;
     created_at?: string;
 }
 
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
             const amount = Number(o.total_amount ?? 0);
             const orderDate = o.created_at ? new Date(o.created_at) : new Date();
             const customer = String(o.customer_id || '');
+            const status = o.status ? String(o.status) : undefined;
 
             try {
                 // Persist the order event for ML / analytics.
@@ -47,7 +49,12 @@ export async function POST(request: Request) {
                 if (existing) {
                     await prisma.orderEvent.update({
                         where: { id: existing.id },
-                        data: { amount, orderDate, customerId: customer || existing.customerId },
+                        data: {
+                            amount,
+                            orderDate,
+                            customerId: customer || existing.customerId,
+                            status: status ?? existing.status,
+                        },
                     });
                     updated += 1;
                 } else {
@@ -57,6 +64,7 @@ export async function POST(request: Request) {
                             externalOrderId: String(o.external_order_id),
                             customerId: customer || null,
                             amount,
+                            status: status || null,
                             orderDate,
                         },
                     });

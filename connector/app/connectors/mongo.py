@@ -79,6 +79,7 @@ class MongoConnector:
                 str(m.get("customer_field", "customer_id") or "customer_id"): _get_path(doc, m.get("customer_field", "customer_id")),
                 str(m.get("total_field", "total") or "total"): _get_path(doc, m.get("total_field", "total")),
                 str(m.get("date_field", "created_at") or "created_at"): _get_path(doc, m.get("date_field", "created_at")),
+                "_status": _get_path(doc, m.get("status_field", "status")),
             })
         return out
 

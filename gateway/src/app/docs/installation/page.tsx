@@ -1,5 +1,5 @@
-import { CodeBlock } from '@/components/docs/CodeBlock';
-import { Tabs } from '@/components/docs/Tabs';
+﻿import { CodeBlock } from '@/components/docs/CodeBlock';
+import { Tabs, TabsTab } from '@/components/docs/Tabs';
 import { Callout } from '@/components/docs/Callout';
 
 export default function InstallationPage() {
@@ -11,25 +11,25 @@ export default function InstallationPage() {
             </p>
 
             <Tabs>
-                <Tabs.Tab label="Next.js">
+                <TabsTab label="Next.js">
                     <h2 className="text-2xl font-semibold mb-4">Next.js (App Router)</h2>
                     <CodeBlock language="bash">
                         npx create-next-app@latest my-store --typescript --tailwind
                         cd my-store
                         npm install ai-sales-predictor-sdk
                     </CodeBlock>
-                </Tabs.Tab>
+                </TabsTab>
 
-                <Tabs.Tab label="React">
+                <TabsTab label="React">
                     <h2 className="text-2xl font-semibold mb-4">React (Vite/CRA)</h2>
                     <CodeBlock language="bash">
                         npm create vite@latest my-store -- --template react-ts
                         cd my-store
                         npm install ai-sales-predictor-sdk
                     </CodeBlock>
-                </Tabs.Tab>
+                </TabsTab>
 
-                <Tabs.Tab label="Shopify">
+                <TabsTab label="Shopify">
                     <h2 className="text-2xl font-semibold mb-4">Shopify</h2>
                     <CodeBlock language="html">
                         {`<!-- Add to theme.liquid -->
@@ -38,9 +38,9 @@ export default function InstallationPage() {
   AITracker.init({ apiKey: 'YOUR_KEY' });
 </script>`}
                     </CodeBlock>
-                </Tabs.Tab>
+                </TabsTab>
 
-                <Tabs.Tab label="HTML">
+                <TabsTab label="HTML">
                     <h2 className="text-2xl font-semibold mb-4">Vanilla HTML/JS</h2>
                     <CodeBlock language="html">
                         {`<!DOCTYPE html>
@@ -55,7 +55,7 @@ export default function InstallationPage() {
 </body>
 </html>`}
                     </CodeBlock>
-                </Tabs.Tab>
+                </TabsTab>
             </Tabs>
 
             <Callout type="info" className="mt-8">

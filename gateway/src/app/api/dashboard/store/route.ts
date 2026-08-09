@@ -59,9 +59,46 @@ export async function GET(request: Request) {
               })
             : null;
 
+        // Order status breakdown + recent orders for the at-a-glance panel.
+        const statusGroups = await prisma.orderEvent.groupBy({
+            by: ['status'],
+            where,
+            _count: { _all: true },
+            _sum: { amount: true },
+        });
+        const orderStatus = statusGroups.map((g) => ({
+            status: (g.status || 'unknown').toUpperCase(),
+            count: g._count._all,
+            revenue: Math.round((g._sum.amount || 0) * 100) / 100,
+        }));
+
+        const recentOrders = await prisma.orderEvent.findMany({
+            where,
+            orderBy: { orderDate: 'desc' },
+            take: 8,
+            select: {
+                id: true,
+                storeId: true,
+                externalOrderId: true,
+                customerId: true,
+                amount: true,
+                status: true,
+                orderDate: true,
+            },
+        });
+
         return NextResponse.json({
             stores,
             products,
+            orderStatus,
+            recentOrders: recentOrders.map((r) => ({
+                orderId: r.externalOrderId,
+                customerId: r.customerId,
+                amount: r.amount,
+                status: (r.status || 'UNKNOWN').toUpperCase(),
+                orderDate: r.orderDate,
+                storeId: r.storeId,
+            })),
             stats: {
                 storeId: storeId || null,
                 productCount,

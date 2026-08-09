@@ -19,6 +19,11 @@ import {
     MapPin,
     Sparkles,
     Eye,
+    Clock,
+    Truck,
+    PackageCheck,
+    Ban,
+    FileClock,
 } from 'lucide-react';
 
 interface Product {
@@ -44,9 +49,26 @@ interface StoreItem {
     isActive: boolean;
 }
 
+interface OrderStatusEntry {
+    status: string;
+    count: number;
+    revenue: number;
+}
+
+interface RecentOrder {
+    orderId: string;
+    customerId: string | null;
+    amount: number;
+    status: string;
+    orderDate: string | null;
+    storeId: string;
+}
+
 interface StoreData {
     stores: StoreItem[];
     products: Product[];
+    orderStatus: OrderStatusEntry[];
+    recentOrders: RecentOrder[];
     stats: {
         storeId: string | null;
         productCount: number;
@@ -190,6 +212,7 @@ export default function StoreProductsPage() {
 
     const products = data?.products || [];
     const stats = data?.stats;
+    const totalOrders = (data?.orderStatus || []).reduce((a, s) => a + s.count, 0);
     // Products are already ordered by soldCount desc from the API.
     const topProducts = showAll ? products : products.slice(0, 8);
     const maxSold = Math.max(1, ...products.map((p) => p.soldCount));
@@ -264,6 +287,136 @@ export default function StoreProductsPage() {
                 <StatCard icon={ShoppingCart} label="Units Sold" value={stats?.totalSold || 0} />
                 <StatCard icon={DollarSign} label="Product Revenue" value={stats?.totalRevenue || 0} prefix="$" />
                 <StatCard icon={TrendingUp} label="Orders Logged" value={stats?.orderCount || 0} />
+            </div>
+
+            {/* Order status at-a-glance */}
+            <div className="mb-8">
+                <div className="flex items-center gap-2 mb-4">
+                    <PackageCheck className="w-5 h-5 text-accent" />
+                    <h2 className="text-lg font-semibold text-white">Order Status</h2>
+                    <span className="text-xs text-text-secondary font-normal">
+                        live breakdown of your pipeline
+                    </span>
+                </div>
+                {!data?.orderStatus || data.orderStatus.length === 0 ? (
+                    <div className="bg-bg-secondary border border-border-primary rounded-xl p-10 text-center">
+                        <p className="text-gray-500 text-sm">
+                            No orders synced yet. Run <span className="text-accent">Sync Now</span> to see your
+                            order pipeline.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="bg-bg-secondary border border-border-primary rounded-xl p-6">
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                            {data.orderStatus.map((os) => {
+                                const meta = statusMeta(os.status);
+                                return (
+                                    <div
+                                        key={os.status}
+                                        className="bg-bg-primary border border-border-primary rounded-xl p-4"
+                                    >
+                                        <div
+                                            className={`w-10 h-10 rounded-lg flex items-center justify-center mb-3 ${meta.color}`}
+                                        >
+                                            <meta.icon className="w-5 h-5" />
+                                        </div>
+                                        <p className="text-2xl font-bold text-white">{os.count}</p>
+                                        <p className="text-xs text-text-secondary mt-0.5">
+                                            {statusLabel(os.status)}
+                                        </p>
+                                        <p className="text-accent text-xs font-semibold mt-1">
+                                            ${os.revenue.toLocaleString()}
+                                        </p>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <div className="mt-6">
+                            <div className="h-2.5 w-full bg-border-primary rounded-full overflow-hidden flex">
+                                {data.orderStatus.map((s) => (
+                                    <div
+                                        key={s.status}
+                                        className={statusBarClass(s.status)}
+                                        style={{
+                                            width: `${Math.max(1, (s.count / Math.max(1, totalOrders)) * 100)}%`,
+                                        }}
+                                        title={`${statusLabel(s.status)}: ${s.count}`}
+                                    />
+                                ))}
+                            </div>
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-text-secondary">
+                                {data.orderStatus.map((s) => (
+                                    <span key={s.status}>
+                                        <span className={`inline-block w-2 h-2 rounded-full mr-1 ${statusDot(s.status)}`} />
+                                        {statusLabel(s.status)} · {Math.round((s.count / Math.max(1, totalOrders)) * 100)}%
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* Recent orders */}
+            <div className="bg-bg-secondary border border-border-primary rounded-xl overflow-hidden mb-8">
+                <div className="flex items-center justify-between p-6 border-b border-border-primary">
+                    <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+                        <FileClock className="w-4 h-4 text-accent" />
+                        Recent Orders
+                        <span className="text-xs text-text-secondary font-normal">
+                            ({data?.recentOrders?.length || 0})
+                        </span>
+                    </h2>
+                </div>
+                {!data?.recentOrders || data.recentOrders.length === 0 ? (
+                    <div className="p-10 text-center">
+                        <p className="text-gray-500 text-sm">No order events yet.</p>
+                    </div>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="border-b border-border-primary bg-bg-primary/50 text-text-secondary">
+                                    <th className="text-left px-6 py-3 font-medium">Order</th>
+                                    <th className="text-left px-6 py-3 font-medium">Store</th>
+                                    <th className="text-left px-6 py-3 font-medium">Date</th>
+                                    <th className="text-left px-6 py-3 font-medium">Status</th>
+                                    <th className="text-left px-6 py-3 font-medium">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {data.recentOrders.map((r) => (
+                                    <tr
+                                        key={`${r.storeId}:${r.orderId}`}
+                                        className="border-b border-border-primary last:border-0 hover:bg-bg-primary/50 transition-colors"
+                                    >
+                                        <td className="px-6 py-3">
+                                            <p className="text-white font-mono text-xs">{r.orderId}</p>
+                                        </td>
+                                        <td className="px-6 py-3 text-text-secondary text-xs">
+                                            {r.storeId}
+                                        </td>
+                                        <td className="px-6 py-3 text-text-secondary">
+                                            {r.orderDate
+                                                ? new Date(r.orderDate).toLocaleDateString()
+                                                : '—'}
+                                        </td>
+                                        <td className="px-6 py-3">
+                                            <span
+                                                className={`text-xs px-2 py-1 rounded-full font-medium ${statusBadgeClass(r.status)}`}
+                                            >
+                                                {statusLabel(r.status)}
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-3 text-accent font-semibold">
+                                            ${r.amount.toLocaleString()}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </div>
 
             {/* Best sellers */}
@@ -681,4 +834,65 @@ function StatCard({
             <p className="text-text-secondary text-sm">{label}</p>
         </div>
     );
+}
+
+function statusMeta(status: string): { icon: any; color: string } {
+    switch (status) {
+        case 'PENDING':
+            return { icon: Clock, color: 'bg-yellow-900/30 text-yellow-400' };
+        case 'PROCESSING':
+            return { icon: FileClock, color: 'bg-blue-900/30 text-blue-400' };
+        case 'SHIPPED':
+            return { icon: Truck, color: 'bg-cyan-900/30 text-cyan-400' };
+        case 'DELIVERED':
+            return { icon: PackageCheck, color: 'bg-green-900/30 text-green-400' };
+        case 'CANCELLED':
+            return { icon: Ban, color: 'bg-red-900/30 text-red-400' };
+        default:
+            return { icon: Package, color: 'bg-gray-800 text-gray-400' };
+    }
+}
+
+function statusLabel(status: string): string {
+    const map: Record<string, string> = {
+        PENDING: 'Pending',
+        PROCESSING: 'Processing',
+        SHIPPED: 'Shipped',
+        DELIVERED: 'Delivered',
+        CANCELLED: 'Cancelled',
+    };
+    return map[status] || status.toLowerCase().replace(/_/g, ' ');
+}
+
+function statusBarClass(status: string): string {
+    const map: Record<string, string> = {
+        PENDING: 'bg-yellow-400',
+        PROCESSING: 'bg-blue-400',
+        SHIPPED: 'bg-cyan-400',
+        DELIVERED: 'bg-green-400',
+        CANCELLED: 'bg-red-400',
+    };
+    return map[status] || 'bg-gray-500';
+}
+
+function statusDot(status: string): string {
+    const map: Record<string, string> = {
+        PENDING: 'bg-yellow-400',
+        PROCESSING: 'bg-blue-400',
+        SHIPPED: 'bg-cyan-400',
+        DELIVERED: 'bg-green-400',
+        CANCELLED: 'bg-red-400',
+    };
+    return map[status] || 'bg-gray-500';
+}
+
+function statusBadgeClass(status: string): string {
+    const map: Record<string, string> = {
+        PENDING: 'bg-yellow-900/30 text-yellow-400',
+        PROCESSING: 'bg-blue-900/30 text-blue-400',
+        SHIPPED: 'bg-cyan-900/30 text-cyan-400',
+        DELIVERED: 'bg-green-900/30 text-green-400',
+        CANCELLED: 'bg-red-900/30 text-red-400',
+    };
+    return map[status] || 'bg-gray-800 text-gray-400';
 }

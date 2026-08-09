@@ -23,6 +23,7 @@ interface TabProps {
     label: string;
     children: React.ReactNode;
 }
-Tabs.Tab = function Tab({ children }: TabProps) {
+
+export function TabsTab({ children }: TabProps) {
     return <>{children}</>;
-};
+}

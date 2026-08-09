@@ -12,6 +12,7 @@ export async function GET(request: Request) {
         const where: any = {};
         if (filter === 'purchased') where.purchased = true;
         else if (filter === 'browsing') where.purchased = false;
+        else if (filter === 'converted') where.converted = true;
         else if (filter === 'unlabeled') where.purchased = null;
 
         if (search) {

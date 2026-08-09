@@ -108,6 +108,7 @@ export default function SessionsPage() {
                     >
                         <option value="all">All Sessions</option>
                         <option value="purchased">Purchased</option>
+                        <option value="converted">Converted (led to buy)</option>
                         <option value="browsing">Browsing Only</option>
                         <option value="unlabeled">Unlabeled</option>
                     </select>
@@ -145,6 +146,9 @@ export default function SessionsPage() {
                                     </th>
                                     <th className="text-left p-4 text-text-secondary text-sm font-medium">
                                         Customer
+                                    </th>
+                                    <th className="text-left p-4 text-text-secondary text-sm font-medium">
+                                        Funnel
                                     </th>
                                     <th className="text-left p-4 text-text-secondary text-sm font-medium">
                                         <span className="flex items-center gap-1">
@@ -191,6 +195,24 @@ export default function SessionsPage() {
                                                 ? session.customerId
                                                 : <span className="text-text-secondary">—</span>}
                                         </td>
+                                        <td className="p-4">
+                                            {session.outcome ? (
+                                                <span
+                                                    className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium ${
+                                                        session.outcome === 'purchased'
+                                                            ? 'bg-green-900/30 text-green-400'
+                                                            : ['added_to_cart', 'checkout_started', 'discount_hunter', 'searching'].includes(session.outcome)
+                                                                ? 'bg-purple-900/30 text-purple-300'
+                                                                : 'bg-blue-900/30 text-blue-300'
+                                                        }`}
+                                                >
+                                                    {session.outcome}
+                                                    {session.signalsCount ? ` · ${session.signalsCount} signals` : ''}
+                                                </span>
+                                            ) : (
+                                                <span className="text-text-secondary text-sm">—</span>
+                                            )}
+                                        </td>
                                         <td className="p-4 text-white text-sm">
                                             {new Date(session.startTime).toLocaleString()}
                                         </td>
@@ -204,20 +226,27 @@ export default function SessionsPage() {
                                             {session.featureVector?.totalHoverCount || 0}
                                         </td>
                                         <td className="p-4">
-                                            <span
-                                                className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium ${session.purchased === true
-                                                        ? 'bg-green-900/30 text-green-400'
+                                            <div className="flex flex-wrap gap-2">
+                                                <span
+                                                    className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-medium ${session.purchased === true
+                                                            ? 'bg-green-900/30 text-green-400'
+                                                            : session.purchased === false
+                                                                ? 'bg-yellow-900/30 text-yellow-400'
+                                                                : 'bg-gray-800 text-gray-400'
+                                                        }`}
+                                                >
+                                                    {session.purchased === true
+                                                        ? 'Purchased'
                                                         : session.purchased === false
-                                                            ? 'bg-yellow-900/30 text-yellow-400'
-                                                            : 'bg-gray-800 text-gray-400'
-                                                    }`}
-                                            >
-                                                {session.purchased === true
-                                                    ? 'Purchased'
-                                                    : session.purchased === false
-                                                        ? 'Browsing'
-                                                        : 'Unlabeled'}
-                                            </span>
+                                                            ? 'Browsing'
+                                                            : 'Unlabeled'}
+                                                </span>
+                                                {session.converted && (
+                                                    <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-purple-900/30 text-purple-300 font-medium">
+                                                        ← led to purchase
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
                                         <td className="p-4">
                                             <div className="flex gap-2">

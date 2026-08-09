@@ -16,9 +16,10 @@ services:
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./gateway/initdb:/docker-entrypoint-initdb.d
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d ai_sales"]
+      test: [ "CMD-SHELL", "pg_isready -U admin -d ai_sales" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -47,7 +48,6 @@ services:
       CONNECTOR_API_KEY: connector-dev-key
 
     volumes:
-
       - ./gateway:/app
       - /app/node_modules
       - /app/.next
@@ -63,6 +63,66 @@ services:
 
       engine:
         condition: service_started
+
+  # ------------------------- فروشگاه (Next.js Front) -------------------------
+
+  store-front:
+
+    build: ./store
+
+    container_name: ai-sales-store-front
+
+    ports:
+      - "3001:3001"
+
+    environment:
+
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:5000
+
+    volumes:
+
+      - ./store:/app
+      - /app/node_modules
+      - /app/.next
+
+    command:
+
+      npm run dev -- -p 3001 -H 0.0.0.0
+
+  # ------------------------- بک‌اند فروشگاه (Express API) ---------------------
+
+  store-api:
+
+    build: ./store/server
+
+    container_name: ai-sales-store-api
+
+    ports:
+      # host:5000  ← کد فرانت به localhost:5000 وصل می‌شود
+      - "5000:5000"
+
+    environment:
+
+      # داخل شبکه داکر مستقیماً به postgres
+      DATABASE_URL: postgresql://admin:admin123@postgres:5432/store_db
+      PORT: "5000"
+      JWT_SECRET: dev-secret-key
+      AI_GATEWAY_URL: http://gateway:3000
+      STORE_ID: store_storeShop
+
+    volumes:
+
+      - ./store/server:/app
+      - /app/node_modules
+
+    command:
+
+      sh -c "npx prisma generate && npm run dev"
+
+    depends_on:
+
+      postgres:
+        condition: service_healthy
 
   engine:
 

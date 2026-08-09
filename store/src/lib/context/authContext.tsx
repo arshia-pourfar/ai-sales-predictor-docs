@@ -57,6 +57,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(null);
         localStorage.removeItem('user');
         localStorage.removeItem('token');
+        try {
+            (window as any).aiTracker?.clearUserId?.();
+        } catch (err) {
+            // tracker نیست
+        }
         router.push('/login');
     };
 

@@ -13,17 +13,32 @@ export async function POST(request: Request) {
             duration: body.duration_seconds || 0,
         });
 
-        // ===== ۱. ذخیره Session =====
+        // ===== ۱. ذخیره Session (با هویت / سیگنال‌ها) =====
+        const visitor = body.visitor_id || body.visitorId || null;
+        const rawSignals = Array.isArray(body.signals) ? body.signals : [];
+        // AI نمی‌تواند خرید را به‌درستی حدس بزند؛ outcome بر اساس سیگنال‌های فانل + orderId.
+        const outcome = await computeOutcome(body.session_id, body, rawSignals, prisma);
         await prisma.session.upsert({
             where: { id: body.session_id },
-            update: { endTime: new Date() },
+            update: {
+                endTime: new Date(),
+                visitorId: String(visitor || '') || undefined,
+                signals: rawSignals.length ? (rawSignals as any) : undefined,
+                signalsCount: rawSignals.length || undefined,
+                outcome: outcome || undefined,
+                customerId: body.customer_id || body.customerId || body.user_id || body.visitorId || undefined,
+            },
             create: {
                 id: body.session_id,
                 startTime: body.start_time ? new Date(body.start_time) : new Date(),
                 endTime: body.end_time ? new Date(body.end_time) : new Date(),
                 ipAddress: request.headers.get('x-forwarded-for') || 'unknown',
                 userAgent: request.headers.get('user-agent') || 'unknown',
-                customerId: body.customer_id || body.customerId || body.user_id || null,
+                customerId: body.customer_id || body.customerId || body.user_id || body.visitorId || null,
+                visitorId: visitor,
+                signals: rawSignals.length ? (rawSignals as any) : undefined,
+                signalsCount: rawSignals.length,
+                outcome,
             },
         });
 
@@ -173,4 +188,18 @@ export async function POST(request: Request) {
         console.error('❌ Error:', error.message);
         return NextResponse.json({ status: 'error', message: error.message }, { status: 500 });
     }
+}
+
+// ===== Outcome تعیین (فانل واقعی + خرید = سازگار با مدل ML) =====
+async function computeOutcome(sessionId: string, body: any, signals: any[], prisma: any): Promise<string | undefined> {
+    const types = new Set((signals || []).map((s: any) => s.type));
+
+    if (body.orderId || body.purchased) return 'purchased';
+
+    // پیش‌بینی AI (اگر Engine آنلاین بود) از body آمده؛ فعلاً simplicio:
+    if (types.has('add_to_cart')) return 'added_to_cart';
+    if (types.has('checkout_start')) return 'checkout_started';
+    if (types.has('price_hunt')) return 'discount_hunter';
+    if (types.has('search')) return 'searching';
+    return 'browsing';
 }

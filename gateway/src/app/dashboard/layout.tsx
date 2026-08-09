@@ -34,6 +34,7 @@ export default async function DashboardLayout({
     { href: '/dashboard/customers', icon: Users, label: 'Customers' },
     { href: '/dashboard/sessions', icon: ListOrdered, label: 'Sessions' },
     { href: '/dashboard/analytics', icon: BarChart3, label: 'Analytics' },
+    { href: '/dashboard/analytics/products', icon: BarChart3, label: 'Product Analytics' },
     { href: '/dashboard/predictions', icon: BrainCircuit, label: 'Predictions' },
     { href: '/dashboard/api-keys', icon: KeyRound, label: 'API Keys' },
     { href: '/dashboard/settings', icon: Settings, label: 'Settings' },

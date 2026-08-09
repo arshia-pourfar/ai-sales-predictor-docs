@@ -109,17 +109,31 @@ model Session {
   userId        String?
   user          User?     @relation(fields: [userId], references: [id])
   customerId    String?
+  visitorId     String?   @default("")
   shopId        String?
   startTime     DateTime  @default(now())
   endTime       DateTime?
   ipAddress     String?   @default("")
   userAgent     String?   @default("")
 
+  // Enriched outcome the ML model is trained on: browsing / added_to_cart /
+  // checkout_started / discount_hunter / purchased / unknown.
+  outcome       String?   @default("")
+  signals       Json?
+  signalsCount  Int       @default(0)
+
   purchased       Boolean   @default(false)
   purchaseAmount  Float?
   orderId         String?
   orderItems      String?   @default("[]")
   orderDate       DateTime?
+
+  // TRUE when this session is part of a funnel path that ended in a purchase
+  // (any session of the same buyer that happened BEFORE the purchase linked
+  // order). Used as a positive training example: "this behavior led to a buy",
+  // distinct from `purchased` which only marks the purchase session itself.
+  converted       Boolean   @default(false)
+  convertedAt     DateTime?
 
   mouseEvents   MouseEvent[]
   searches      Search[]
@@ -287,6 +301,7 @@ model OrderEvent {
   externalOrderId String    @default("")
   customerId      String?   @default("")
   amount          Float     @default(0)
+  status          String?   @default("")
   orderDate       DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt

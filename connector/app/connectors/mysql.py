@@ -66,7 +66,8 @@ class MySQLConnector:
         m = self._omap or self._pmap
         cols = [m.get("id_field", "id"), m.get("customer_field", "customer_id"),
                 m.get("total_field", "total"), m.get("date_field", "created_at")]
-        sql = f"SELECT {', '.join('`'+c+'`' for c in cols)} FROM `{m.get('table', 'orders')}`"
+        status_field = m.get("status_field") or "status"
+        sql = f"SELECT {', '.join('`'+c+'`' for c in cols)}, `{status_field}` AS `_status` FROM `{m.get('table', 'orders')}`"
         if since:
             sql += f" WHERE `{m.get('date_field', 'created_at')}` >= %s"
         if limit:

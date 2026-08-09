@@ -13,6 +13,7 @@ interface OrderWebhookPayload {
     userId?: string;
     customerId?: string;
     sessionId?: string;
+    visitorId?: string;
     orderId: string;
     total: number;
     items: OrderItem[];
@@ -30,6 +31,38 @@ async function _candidateStores(prisma: any, items: OrderItem[]): Promise<string
     });
     const stores = [...new Set(matching.map((m: any) => m.storeId as string))];
     return stores.length ? (stores as string[]) : [];
+}
+
+// After a purchase, mark every EARLIER session of the same buyer as part of the
+// funnel path that converted. These become positive ML examples:
+//   converted = true, outcome = its own funnel stage, convertedAt = purchase time.
+// Sessions are matched by visitorId (anonymous) OR customerId (logged-in) so we
+// reconstruct the full journey visitor→cart→checkout→buy even before login.
+async function markConvertedPathSessions(prisma: any, identities: (string | null | undefined)[], purchaseAt: Date, purchaseSessionId: string) {
+    const packed: string[] = [];
+    for (const id of identities) {
+        const s = String(id || '').trim();
+        if (s) packed.push(s);
+    }
+    if (!packed.length) return { marked: 0 };
+
+    const marked = await prisma.session.updateMany({
+        where: {
+            id: { not: purchaseSessionId },
+            OR: [
+                { customerId: { in: packed } },
+                { visitorId: { in: packed } },
+            ],
+            startTime: { lt: purchaseAt },
+            orderId: null,
+            converted: false,
+        },
+        data: { converted: true, convertedAt: purchaseAt },
+    });
+    if (marked.count > 0) {
+        console.log(`🏷️ Marked ${marked.count} pre-purchase session(s) as converted → ${packed.join(', ')}`);
+    }
+    return { marked: marked.count };
 }
 
 export async function POST(request: Request) {
@@ -84,6 +117,7 @@ export async function POST(request: Request) {
 
         const data = {
             customerId: customer,
+            visitorId: body.visitorId || undefined,
             purchased: true,
             purchaseAmount: total,
             orderId,
@@ -112,6 +146,19 @@ export async function POST(request: Request) {
             sessionIdOut = created.id;
             console.log('✅ Purchase session created:', created.id);
         }
+
+        // 🎯 خودکار مارک تمام مسیر قبل از خرید: همه session های قبلی همین
+        // خریدار (با visitorId یا customerId) جزو فانلِ منجر به تبدیل می‌شوند.
+        await markConvertedPathSessions(
+            prisma,
+            [
+                customer,
+                body.visitorId,
+                (session as any)?.visitorId || null,
+            ],
+            orderTimestamp,
+            sessionIdOut
+        );
 
         // Update per-product sold/revenue counters instantly so the Store
         // dashboard reflects a new order without waiting for a connector sync.

@@ -25,7 +25,7 @@ def resolve_mapping(table_map: Optional[dict], default_table: str) -> dict:
                     "order_table", "order_id_field", "order_customer_field", "order_date_field",
                     "product_table", "product_name_field", "product_price_field",
                     "image_field", "stock_field", "description_field",
-                    "customer_field", "total_field", "date_field",
+                    "customer_field", "total_field", "date_field", "status_field",
                     "product_id_field", "quantity_field"):
             if table_map.get(key):
                 out[key] = table_map[key]
@@ -62,6 +62,7 @@ def map_order(row: dict, m: dict, store_id: str) -> dict:
         "external_order_id": str(row.get(m.get("id_field", "id") or "id", "")),
         "customer_id": str(row.get(m.get("customer_field", "customer_id") or "", "") or "") or None,
         "total_amount": _to_float(row.get(m.get("total_field", "total") or "")) or 0.0,
+        "status": str(row.get("_status", "") or "") or None,
         "created_at": _iso_date(row.get(m.get("date_field", "created_at") or "")),
         "store_id": store_id,
     }

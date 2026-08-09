@@ -71,7 +71,9 @@ class PostgresConnector:
         m = self._omap or self._pmap
         cols = [m.get("id_field", "id"), m.get("customer_field", "customer_id"),
                 m.get("total_field", "total"), m.get("date_field", "created_at")]
-        q = f"SELECT {', '.join(f'\"{c}\"' for c in cols)} FROM \"{m.get('table', 'orders')}\""
+        status_field = m.get("status_field") or "status"
+        qcols = ', '.join(f'"{c}"' for c in cols)
+        q = f"SELECT {qcols}, \"{status_field}\" AS _status FROM \"{m.get('table', 'orders')}\""
         args: list[Any] = []
         if since:
             q += f" WHERE \"{m.get('date_field', 'created_at')}\" >= $1"
